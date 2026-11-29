@@ -32,7 +32,7 @@ targets:
         # Apple Developer > Identifiers altında birebir bu kimlik kayıtlı olmalı.
         PRODUCT_BUNDLE_IDENTIFIER: com.ojfamilia.gisetabelasi
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "1.0"
+        MARKETING_VERSION: "1.0.1"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         # Ana ekranda, ayarlarda ve her yerde görünen ad.

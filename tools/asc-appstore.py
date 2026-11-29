@@ -108,10 +108,14 @@ def editable_version(app):
         if state in EDITABLE or state in ("PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"):
             print(f"Sürüm: {version['attributes']['versionString']} ({state})")
             return version
-    print("Düzenlenebilir sürüm yok; 1.0 oluşturuluyor")
+    # Yeni sürüm numarası Xcode projesindeki MARKETING_VERSION'dan alınır (ör. 1.0.1).
+    import re
+    match = re.search(r'MARKETING_VERSION:\s*"?([\d.]+)', (ROOT / "ios" / "project.yml").read_text(encoding="utf-8"))
+    number = match.group(1) if match else "1.0"
+    print(f"Düzenlenebilir sürüm yok; {number} oluşturuluyor")
     return call("POST", "/v1/appStoreVersions", {"data": {
         "type": "appStoreVersions",
-        "attributes": {"platform": "IOS", "versionString": "1.0"},
+        "attributes": {"platform": "IOS", "versionString": number},
         "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}}}})["data"]
 
 
@@ -170,12 +174,16 @@ def version_texts(version):
     call("PATCH", f"/v1/appStoreVersions/{version['id']}", {"data": {
         "type": "appStoreVersions", "id": version["id"], "attributes": {"copyright": META["copyright"]}}})
     existing = call("GET", f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations")["data"]
+    # "Yenilikler" metni ilk sürümde (1.0) kabul edilmez; güncellemelerde zorunludur.
+    first_release = version["attributes"]["versionString"] == "1.0"
     for locale, texts in META["locales"].items():
+        attributes = {"description": texts["description"], "keywords": texts["keywords"],
+                      "promotionalText": texts["promotionalText"], "supportUrl": META["supportUrl"],
+                      "marketingUrl": META["marketingUrl"]}
+        if not first_release and texts.get("whatsNew"):
+            attributes["whatsNew"] = texts["whatsNew"]
         upsert_localization("appStoreVersionLocalizations", "appStoreVersion", "appStoreVersions", version["id"],
-                            existing, locale, {
-                                "description": texts["description"], "keywords": texts["keywords"],
-                                "promotionalText": texts["promotionalText"], "supportUrl": META["supportUrl"],
-                                "marketingUrl": META["marketingUrl"]})
+                            existing, locale, attributes)
         print(f"   {locale}: metinler yazıldı")
 
 

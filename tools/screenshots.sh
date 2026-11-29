@@ -61,11 +61,18 @@ shoot() { # dil yerel ayar sahne sıra
     boss*) wait=11 ;;
   esac
   wait=$(python3 -c "print(int($wait * $WAIT_SCALE))")
-  xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
-  xcrun simctl launch "$UDID" "$BUNDLE" -screenshot "$scene" -AppleLanguages "($lang)" -AppleLocale "$locale" >/dev/null
-  sleep "$wait"
   mkdir -p "$OUT/$lang"
-  xcrun simctl io "$UDID" screenshot --type=png "$OUT/$lang/$(printf '%02d' "$index")-$scene.png"
+  local file="$OUT/$lang/$(printf '%02d' "$index")-$scene.png" attempt
+  # Uygulama yavaş açılırsa beyaz açılış ekranı çekilir (~90 KB; gerçek ekran 400 KB+). Boşsa yeniden açıp tekrar çeker.
+  for attempt in 1 2 3; do
+    xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
+    xcrun simctl launch "$UDID" "$BUNDLE" -screenshot "$scene" -AppleLanguages "($lang)" -AppleLocale "$locale" >/dev/null
+    sleep $((wait + (attempt - 1) * 4))
+    xcrun simctl io "$UDID" screenshot --type=png "$file"
+    if [ "$(stat -f%z "$file")" -gt 200000 ]; then break; fi
+    echo "::warning::$lang/$scene boş çıktı (deneme $attempt), tekrar çekiliyor"
+    if [ "$attempt" = 3 ]; then echo "::error::$lang/$scene üç denemede de boş"; CRASHED=1; fi
+  done
   # Uygulama hâlâ açık mı (çöktüyse süreç listesinde yoktur)?
   local running
   running=$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -c "$BUNDLE" || true)
